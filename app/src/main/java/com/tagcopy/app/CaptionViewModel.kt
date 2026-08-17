@@ -26,6 +26,9 @@ class CaptionViewModel(app: Application) : AndroidViewModel(app) {
     private val _selectedStyle = MutableStateFlow(CaptionStyle.SEED)
     val selectedStyle: StateFlow<CaptionStyle> = _selectedStyle.asStateFlow()
 
+    private val _outputLanguage = MutableStateFlow(OutputLanguage.ZH_TW)
+    val outputLanguage: StateFlow<OutputLanguage> = _outputLanguage.asStateFlow()
+
     private val _productName = MutableStateFlow("")
     val productName: StateFlow<String> = _productName.asStateFlow()
 
@@ -60,6 +63,9 @@ class CaptionViewModel(app: Application) : AndroidViewModel(app) {
     fun onProviderChange(provider: AiProvider) {
         _selectedProvider.value = provider
         viewModelScope.launch { prefs.setSelectedProvider(provider) }
+    }
+    fun onOutputLanguageChange(language: OutputLanguage) {
+        _outputLanguage.value = language
     }
     fun onApiKeyChange(provider: AiProvider, value: String) {
         _apiKeys.value = _apiKeys.value.toMutableMap().apply { put(provider, value) }
@@ -103,7 +109,8 @@ class CaptionViewModel(app: Application) : AndroidViewModel(app) {
                     productName = name,
                     productInfo = _productInfo.value,
                     style = _selectedStyle.value,
-                    imageBase64 = _imageBase64.value
+                    imageBase64 = _imageBase64.value,
+                    outputLanguage = _outputLanguage.value
                 )
                 _state.value = GenerateState.Success(results)
             } catch (e: Exception) {

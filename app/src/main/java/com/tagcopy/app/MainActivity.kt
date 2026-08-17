@@ -75,6 +75,7 @@ fun MainScreen(viewModel: CaptionViewModel, onOpenSettings: () -> Unit, onOpenSa
 
     val provider by viewModel.selectedProvider.collectAsState()
     val style by viewModel.selectedStyle.collectAsState()
+    val outputLanguage by viewModel.outputLanguage.collectAsState()
     val productName by viewModel.productName.collectAsState()
     val productInfo by viewModel.productInfo.collectAsState()
     val imageBase64 by viewModel.imageBase64.collectAsState()
@@ -193,6 +194,14 @@ fun MainScreen(viewModel: CaptionViewModel, onOpenSettings: () -> Unit, onOpenSa
                 options = CaptionStyle.entries.map { it.label },
                 selected = style.label,
                 onSelect = { label -> viewModel.onStyleChange(CaptionStyle.fromLabel(label)) }
+            )
+
+            Spacer(Modifier.height(20.dp))
+            SectionLabel("輸出語言／市場風格")
+            FlowRowChips(
+                options = OutputLanguage.entries.map { it.label },
+                selected = outputLanguage.label,
+                onSelect = { label -> viewModel.onOutputLanguageChange(OutputLanguage.fromLabel(label)) }
             )
 
             Spacer(Modifier.height(26.dp))

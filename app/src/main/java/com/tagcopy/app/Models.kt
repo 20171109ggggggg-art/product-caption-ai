@@ -27,6 +27,26 @@ enum class CaptionStyle(val label: String) {
     }
 }
 
+enum class OutputLanguage(val label: String, val promptInstruction: String) {
+    ZH_TW(
+        "繁體中文",
+        "用繁體中文撰寫，語氣自然、口語化，像台灣創作者在跟粉絲說話。"
+    ),
+    EN(
+        "English",
+        "Write in natural, conversational English, as if a content creator is talking directly to their followers."
+    ),
+    TAGALOG(
+        "Tagalog（菲律賓風格）",
+        "Write in natural Taglish (mix of Tagalog and English) the way Filipino content creators actually talk on social media — casual, warm, relatable tone popular with Filipino audiences. Do not write formal, textbook Tagalog."
+    );
+
+    companion object {
+        fun fromLabel(label: String): OutputLanguage =
+            entries.firstOrNull { it.label == label } ?: ZH_TW
+    }
+}
+
 data class CaptionResult(
     val title: String,
     val caption: String

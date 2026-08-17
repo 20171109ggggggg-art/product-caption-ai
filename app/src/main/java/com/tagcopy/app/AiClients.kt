@@ -19,23 +19,31 @@ private val httpClient: OkHttpClient = OkHttpClient.Builder()
 /**
  * 建立共用提示詞。所有供應商都用同一套規則，確保輸出格式一致（純 JSON 陣列）。
  */
-fun buildPrompt(productName: String, productInfo: String, style: CaptionStyle, hasImage: Boolean): String {
-    val infoLine = if (productInfo.isBlank()) "（未提供，請依商品名稱${if (hasImage) "與圖片" else ""}合理推測）" else productInfo
+fun buildPrompt(
+    productName: String,
+    productInfo: String,
+    style: CaptionStyle,
+    hasImage: Boolean,
+    outputLanguage: OutputLanguage
+): String {
+    val infoLine = if (productInfo.isBlank()) "(not provided — infer reasonably from the product name${if (hasImage) " and image" else ""})" else productInfo
     return """
-        你是台灣蝦皮聯盟行銷創作者的貼文文案助手。請根據以下商品資訊${if (hasImage) "與圖片" else ""}，用繁體中文寫 3 則 Facebook Reels 貼文文案。
+        You are a caption assistant for a social-media affiliate content creator. Based on the following product info${if (hasImage) " and image" else ""}, write 3 different Facebook Reels captions.
 
-        商品名稱：$productName
-        商品資訊／賣點：$infoLine
-        文案風格：${style.label}
+        Product name: $productName
+        Product info / selling points: $infoLine
+        Caption style: ${style.label}
 
-        要求：
-        - 每則文案 2-4 行，適合疊在 Reels 影片上，不要太長
-        - 語氣自然、口語化，像創作者在跟粉絲說話，不要像廣告文案
-        - 可適度使用 1-2 個表情符號，不要過多
-        - 每則結尾附 2-4 個精準 hashtag
-        - 不要提及「分潤」「聯盟行銷」「賺錢」等詞，純粹是自然的商品推薦口吻
-        - 直接輸出 JSON 陣列，不要任何前言、說明或 markdown 標記，格式如下：
-        [{"title":"版本一簡短描述","caption":"文案內容"},{"title":"版本二簡短描述","caption":"文案內容"},{"title":"版本三簡短描述","caption":"文案內容"}]
+        Language requirement: ${outputLanguage.promptInstruction}
+
+        Requirements:
+        - Each caption should be 2-4 lines, short enough to overlay on a Reels video
+        - Natural, conversational tone — like a creator talking to their followers, not an ad
+        - Use 1-2 emojis at most, don't overdo it
+        - End each caption with 2-4 precise, relevant hashtags
+        - Do not mention "affiliate", "commission", "earning money" or similar — keep it a natural product recommendation
+        - Output ONLY a JSON array, no preamble, no explanation, no markdown code fences, in this exact format:
+        [{"title":"short description of version 1","caption":"caption text"},{"title":"short description of version 2","caption":"caption text"},{"title":"short description of version 3","caption":"caption text"}]
     """.trimIndent()
 }
 
