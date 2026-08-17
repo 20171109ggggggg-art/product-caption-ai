@@ -52,18 +52,24 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class Screen { MAIN, SETTINGS, SAVED }
+
 @Composable
 fun AppRoot(viewModel: CaptionViewModel) {
-    var showSettings by remember { mutableStateOf(false) }
-    if (showSettings) {
-        SettingsScreen(viewModel, onBack = { showSettings = false })
-    } else {
-        MainScreen(viewModel, onOpenSettings = { showSettings = true })
+    var screen by remember { mutableStateOf(Screen.MAIN) }
+    when (screen) {
+        Screen.SETTINGS -> SettingsScreen(viewModel, onBack = { screen = Screen.MAIN })
+        Screen.SAVED -> SavedCaptionsScreen(viewModel, onBack = { screen = Screen.MAIN })
+        Screen.MAIN -> MainScreen(
+            viewModel,
+            onOpenSettings = { screen = Screen.SETTINGS },
+            onOpenSaved = { screen = Screen.SAVED }
+        )
     }
 }
 
 @Composable
-fun MainScreen(viewModel: CaptionViewModel, onOpenSettings: () -> Unit) {
+fun MainScreen(viewModel: CaptionViewModel, onOpenSettings: () -> Unit, onOpenSaved: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
 
@@ -110,7 +116,11 @@ fun MainScreen(viewModel: CaptionViewModel, onOpenSettings: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Text("出貨前，先貼上標籤", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = InkColor)
             }
-            IconButtonLike(text = "設定", onClick = onOpenSettings)
+            Row {
+                IconButtonLike(text = "已存文案", onClick = onOpenSaved)
+                Spacer(Modifier.width(4.dp))
+                IconButtonLike(text = "設定", onClick = onOpenSettings)
+            }
         }
         Divider(color = InkColor, thickness = 2.dp)
 
@@ -216,9 +226,11 @@ fun MainScreen(viewModel: CaptionViewModel, onOpenSettings: () -> Unit) {
                 Text("產出結果 · ${currentState.results.size} 則", fontSize = 12.sp, color = MutedColor, letterSpacing = 1.sp)
                 Spacer(Modifier.height(12.dp))
                 currentState.results.forEach { result ->
-                    ResultCard(result, onCopy = {
-                        clipboard.setText(AnnotatedString(result.caption))
-                    })
+                    ResultCard(
+                        result,
+                        onCopy = { clipboard.setText(AnnotatedString(result.caption)) },
+                        onSave = { viewModel.saveCaption(result) }
+                    )
                     Spacer(Modifier.height(16.dp))
                 }
             }
@@ -274,8 +286,9 @@ fun FlowRowChips(options: List<String>, selected: String, onSelect: (String) -> 
 }
 
 @Composable
-fun ResultCard(result: CaptionResult, onCopy: () -> Unit) {
+fun ResultCard(result: CaptionResult, onCopy: () -> Unit, onSave: () -> Unit) {
     var copied by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -286,19 +299,38 @@ fun ResultCard(result: CaptionResult, onCopy: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(result.caption, fontSize = 15.sp, lineHeight = 24.sp, color = InkColor)
         Spacer(Modifier.height(14.dp))
-        Button(
-            onClick = {
-                onCopy()
-                copied = true
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(0.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (copied) SageColor else Color.Transparent,
-                contentColor = if (copied) Color.White else InkColor
-            )
-        ) {
-            Text(if (copied) "已複製 ✓" else "複製文案", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    onCopy()
+                    copied = true
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (copied) SageColor else Color.Transparent,
+                    contentColor = if (copied) Color.White else InkColor
+                )
+            ) {
+                Text(if (copied) "已複製 ✓" else "複製文案", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Button(
+                onClick = {
+                    onSave()
+                    saved = true
+                },
+                enabled = !saved,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (saved) AccentColor else Color.Transparent,
+                    contentColor = if (saved) Color.White else InkColor,
+                    disabledContainerColor = AccentColor,
+                    disabledContentColor = Color.White
+                )
+            ) {
+                Text(if (saved) "已存檔 ⭐" else "存檔", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -340,6 +372,121 @@ fun SettingsScreen(viewModel: CaptionViewModel, onBack: () -> Unit) {
                 singleLine = true
             )
             Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SavedCaptionsScreen(viewModel: CaptionViewModel, onBack: () -> Unit) {
+    val allSaved by viewModel.savedCaptions.collectAsState()
+    val clipboard = LocalClipboardManager.current
+    var query by remember { mutableStateOf("") }
+
+    val filtered = remember(allSaved, query) {
+        if (query.isBlank()) allSaved
+        else allSaved.filter { it.productName.contains(query, ignoreCase = true) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PaperColor)
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text("← 返回", fontSize = 14.sp, color = InkColor, modifier = Modifier.clickable { onBack() })
+            Spacer(Modifier.height(16.dp))
+            Text("已存文案", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = InkColor)
+            Spacer(Modifier.height(6.dp))
+            Text("共 ${allSaved.size} 則，左滑可刪除", fontSize = 12.sp, color = MutedColor)
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("搜尋商品名稱") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(0.dp),
+                singleLine = true
+            )
+        }
+
+        if (filtered.isEmpty()) {
+            Box(modifier = Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    if (allSaved.isEmpty()) "還沒有存檔的文案" else "找不到符合的商品",
+                    fontSize = 13.sp,
+                    color = MutedColor
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 20.dp)
+            ) {
+                items(filtered, key = { it.id }) { item ->
+                    SavedCaptionRow(
+                        item = item,
+                        onCopy = { clipboard.setText(AnnotatedString(item.caption)) },
+                        onDelete = { viewModel.deleteSavedCaption(item) }
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SavedCaptionRow(item: SavedCaption, onCopy: () -> Unit, onDelete: () -> Unit) {
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) {
+                onDelete()
+                true
+            } else {
+                false
+            }
+        }
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(AccentColor)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Text("刪除", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    ) {
+        var copied by remember { mutableStateOf(false) }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
+                .padding(16.dp)
+                .clickable {
+                    onCopy()
+                    copied = true
+                }
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(item.productName, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = InkColor)
+                Text(item.style, fontSize = 11.sp, color = SageColor)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(item.caption, fontSize = 14.sp, lineHeight = 21.sp, color = InkColor, maxLines = 4)
+            Spacer(Modifier.height(8.dp))
+            Text(if (copied) "已複製到剪貼簿 ✓" else "點擊卡片複製文案", fontSize = 11.sp, color = if (copied) SageColor else MutedColor)
         }
     }
 }

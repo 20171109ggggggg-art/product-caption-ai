@@ -4,15 +4,21 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class CaptionViewModel(app: Application) : AndroidViewModel(app) {
 
     private val prefs = Prefs(app)
     private val repository = CaptionRepository()
+    private val savedCaptionDao = AppDatabase.get(app).savedCaptionDao()
+
+    val savedCaptions: StateFlow<List<SavedCaption>> = savedCaptionDao.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _selectedProvider = MutableStateFlow(AiProvider.ANTHROPIC)
     val selectedProvider: StateFlow<AiProvider> = _selectedProvider.asStateFlow()
@@ -58,6 +64,25 @@ class CaptionViewModel(app: Application) : AndroidViewModel(app) {
     fun onApiKeyChange(provider: AiProvider, value: String) {
         _apiKeys.value = _apiKeys.value.toMutableMap().apply { put(provider, value) }
         viewModelScope.launch { prefs.setApiKey(provider, value) }
+    }
+
+    fun saveCaption(result: CaptionResult) {
+        val name = _productName.value.ifBlank { "未命名商品" }
+        val style = _selectedStyle.value.label
+        viewModelScope.launch {
+            savedCaptionDao.insert(
+                SavedCaption(
+                    productName = name,
+                    title = result.title,
+                    caption = result.caption,
+                    style = style
+                )
+            )
+        }
+    }
+
+    fun deleteSavedCaption(item: SavedCaption) {
+        viewModelScope.launch { savedCaptionDao.delete(item) }
     }
 
     fun generate() {
